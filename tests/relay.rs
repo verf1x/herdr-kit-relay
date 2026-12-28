@@ -132,8 +132,18 @@ fn separate_computers_and_offers() {
     );
     send(&mut legacy, json!({"ping":true}));
     assert_eq!(recv(&mut legacy)["pong"], true);
-    let _old = phone("abc");
+    let mut old = phone("abc");
     let open = recv(&mut legacy);
     assert_eq!(open["open"], true);
     assert!(open.get("route").is_none());
+
+    let mut other = phone("abc");
+    let second = recv(&mut legacy);
+    send(&mut legacy, json!({"session":open["session"],"close":true}));
+    assert!(matches!(old.read().unwrap(),Message::Close(Some(f)) if u16::from(f.code)==4010));
+    send(
+        &mut legacy,
+        json!({"session":second["session"],"data":"still open"}),
+    );
+    assert_eq!(other.read().unwrap(), Message::text("still open"));
 }

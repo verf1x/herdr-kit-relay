@@ -129,7 +129,9 @@ impl Hub {
                         let Some(phone) = phones.get(id) else {
                             continue;
                         };
-                        if let Some(code) = f["close"].as_u64() {
+                        // Legacy gateways send true instead of a numeric close code.
+                        if f["close"] == true || f["close"].is_u64() {
+                            let code = f["close"].as_u64().unwrap_or(4010);
                             let _ = phone.try_send(close(match code {
                                 4001 | 4003 | 4009 => code as u16,
                                 _ => 4010,
