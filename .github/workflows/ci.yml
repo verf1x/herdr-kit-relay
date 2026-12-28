@@ -1,0 +1,25 @@
+name: Relay
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --locked --release
+      - run: bash tests/compose.sh target/release/herdr-relay
+      - name: Build a second compatible version for the upgrade test
+        run: |
+          next=$(mktemp -d)
+          cp -r Cargo.toml Cargo.lock src "$next/"
+          sed -i -E 's/^version = "([^"]+)"/version = "\1-test"/' "$next/Cargo.toml"
+          cargo build --manifest-path "$next/Cargo.toml" --offline --release
+          cp "$next/target/release/herdr-relay" target/next-relay
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y nginx
+          sudo bash tests/install.sh target/release/herdr-relay target/next-relay
