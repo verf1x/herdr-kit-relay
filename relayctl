@@ -56,6 +56,27 @@ activate() {
   fi
 }
 
+# Only setup installs these paths, and only after checking that none exist.
+undo_setup() {
+  set +e
+  if [[ $services_touched == yes ]]; then
+    systemctl stop "$service"
+    systemctl disable "$service"
+    systemctl reset-failed "$service" 2>/dev/null
+  fi
+  rm -f "$conf" "$unit"
+  if [[ $services_touched == yes ]]; then
+    systemctl daemon-reload
+    if [[ $nginx_active == yes ]]; then
+      systemctl reload nginx
+    else
+      systemctl stop nginx
+    fi
+    if [[ $nginx_enabled == no ]]; then systemctl disable nginx; fi
+  fi
+  rm -rf -- "$base"
+}
+
 umask 022
 case ${1:-} in
   unpack) unpack "$2" "$3"; exit ;;
@@ -71,11 +92,22 @@ case $1 in
   setup)
     host=$2
     [[ $host =~ ^[a-z0-9][a-z0-9.-]+$ ]] || fail "Expected DNS name"
-    [[ ! -e $base/current && ! -e $conf && ! -e /etc/systemd/system/$service.service ]] || fail "Already configured"
+    unit=/etc/systemd/system/$service.service
+    for path in "$base" "$conf" "$unit"; do
+      [[ ! -e $path && ! -L $path ]] || fail "Already configured: $path"
+    done
+    if systemctl cat "$service" &>/dev/null; then fail "Existing relay service"; fi
     for path in "$3" "$4"; do
       [[ $path =~ ^/[a-zA-Z0-9./_-]+$ && -f $path ]] || fail "Expected absolute TLS file paths"
     done
-    mkdir -p "$base/releases"
+    services_touched=no
+    nginx_active=no
+    nginx_enabled=no
+    if systemctl is-active --quiet nginx; then nginx_active=yes; fi
+    if systemctl is-enabled --quiet nginx; then nginx_enabled=yes; fi
+    mkdir "$base"
+    trap undo_setup EXIT
+    mkdir "$base/releases"
     stage "$5" "$6"
     point "$release" current
     echo "$host" > "$base/host"
@@ -97,7 +129,7 @@ server {
     }
 }
 EOF
-    cat > "/etc/systemd/system/$service.service" <<EOF
+    cat > "$unit" <<EOF
 [Unit]
 Description=Herdr Kit Relay
 After=network.target
@@ -114,10 +146,12 @@ RestartSec=10
 WantedBy=multi-user.target
 EOF
     nginx -t
+    services_touched=yes
     systemctl daemon-reload
     systemctl enable --now "$service" nginx
     systemctl reload nginx
-    doctor ;;
+    doctor
+    trap - EXIT ;;
   update) stage "$2" "${3:-}"; activate "$release" ;;
   rollback) [[ -L $base/previous ]] || fail "No previous version"; activate "$(readlink "$base/previous")" ;;
 esac

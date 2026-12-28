@@ -16,7 +16,7 @@ cargo build --locked --release
 bash tests/compose.sh target/release/herdr-relay
 ```
 
-The socket test uses loopback ports 28740 and 28741. It covers v2 host and pairing routes, concurrent sessions, disconnects, revocation codes, restart and legacy v1 routing. Compose tests run in an isolated network. On a disposable Ubuntu VM with the packages below, run `sudo bash tests/install.sh target/release/herdr-relay [second-binary]` to test TLS and rollback. This installs services and uses a temporary test certificate.
+The socket test uses loopback ports 28740 and 28741. It covers v2 host and pairing routes, concurrent sessions, disconnects, revocation codes, restart and legacy v1 routing. Compose tests run in an isolated network. On a disposable Ubuntu VM with the packages below, run `sudo bash tests/install.sh target/release/herdr-relay second-binary` to test TLS and rollback. Use two builds with distinct versions. The test compares the running executable to each build and registers the same route after each restart. It installs services and uses a temporary test certificate.
 
 ## Install on Ubuntu 24.04
 
@@ -31,7 +31,7 @@ sudo bash relayctl doctor
 sudo bash relayctl logs
 ```
 
-Setup installs a systemd service under a dynamic user, writes `/etc/nginx/conf.d/herdr-relay.conf` and stores releases in `/opt/herdr-relay`. Renew certificates separately and reload nginx. Doctor checks both services, nginx syntax, local HTTPS with the configured hostname and the SSH forwarding port. Verify external DNS, SSH and pairing from Kit separately. Set the origin in Kit to `https://site.example` and use the same domain on the phone.
+Setup installs a systemd service under a dynamic user, writes `/etc/nginx/conf.d/herdr-relay.conf` and stores releases in `/opt/herdr-relay`. If setup fails, it removes its service, nginx configuration and release directory so you can retry. Renew certificates separately and reload nginx. Doctor checks both services, nginx syntax, local HTTPS with the configured hostname and the SSH forwarding port. Verify external DNS, SSH and pairing from Kit separately. Set the origin in Kit to `https://site.example` and use the same domain on the phone.
 
 ## Update or roll back
 
