@@ -1,0 +1,14 @@
+services:
+  relay:
+    image: ubuntu:24.04
+    network_mode: host
+    user: "65534:65534"
+    read_only: true
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ulimits:
+      core: 0
+    volumes:
+      - ${BUNDLE:?Set BUNDLE to the release directory}:/bundle:ro
+    command: ["/bundle/herdr-relay", "https://${DOMAIN:?Set DOMAIN}", "/bundle/site"]
